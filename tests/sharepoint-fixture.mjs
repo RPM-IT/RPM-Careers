@@ -33,7 +33,7 @@ export async function sharePointFixture(entries){
  const drive=new Map(),folders=new Map(),sessions=new Map();
  const messages=[];
  let counter=0;
- const fixture={api,rows,drive,messages,mailResponse:202,failCommit:false,failToken:false,omitDownloadUrl:false,largestChunk:0,uploadRanges:[]};
+ const fixture={api,rows,drive,messages,mailResponse:202,failCommit:false,failToken:false,failAuditStart:false,failPolicyWrite:false,omitDownloadUrl:false,largestChunk:0,uploadRanges:[]};
  const entry=(fields,id=String(++counter))=>({id,eTag:'"1"',createdDateTime:now,lastModifiedDateTime:now,fields});
  const original=globalThis.fetch;
  globalThis.fetch=async(input,init={})=>{
@@ -92,6 +92,8 @@ export async function sharePointFixture(entries){
    }
    if(method==='POST'){
     const row=entry(data().fields);
+    if(fixture.failAuditStart&&String(row.fields.RecordGroup).startsWith('admin-audit:'))return graphFailure(503,'Unavailable');
+    if(fixture.failPolicyWrite&&row.fields.RecordKey==='settings:policy')return graphFailure(503,'Unavailable');
     if(name==='Applications'&&fixture.failCommit)return graphFailure(503,'Unavailable');
     const index={Applications:'ApplicationKey',Jobs:'JobKey',RecruitmentRuntime:'RecordKey'}[name];
     if(index&&[...list.values()].some(other=>other.fields[index]===row.fields[index]))return graphFailure(409,'DuplicateValue');
@@ -100,6 +102,7 @@ export async function sharePointFixture(entries){
    }
    const row=list.get(id);
    if(!row)return graphFailure(404,'NotFound');
+   if(fixture.failPolicyWrite&&row.fields.RecordKey==='settings:policy')return graphFailure(503,'Unavailable');
    const tag=new Headers(init.headers).get('If-Match');
    if(tag&&tag!==row.eTag)return graphFailure(412,'PreconditionFailed');
    if(method==='DELETE'){list.delete(id);return new Response(null,{status:204});}
@@ -107,6 +110,7 @@ export async function sharePointFixture(entries){
    row.eTag='"'+(++counter+1)+'"';
    return Response.json(row.fields);
   }
+  if(path==='/drives/drive/root/children'&&method==='GET')return Response.json({value:[]});
   if(path.endsWith('/children')&&method==='POST'){
    const {name}=data(),key=path+'/'+name;
    if(folders.has(key))return graphFailure(409,'nameAlreadyExists');

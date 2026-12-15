@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {sharePointFixture} from './sharepoint-fixture.mjs';
-const fixture=await sharePointFixture({admin:'./app/api/integrations/microsoft/route',access:'./app/api/admin/access/route'});
-const {admin,access}=fixture.api;
+const fixture=await sharePointFixture({admin:'./app/api/integrations/microsoft/route',access:'./app/api/admin/access/route',audit:'./app/api/admin/audit/route'});
+const {admin,access,audit}=fixture.api;
 function request(body,origin='https://rpm.example'){
  return new Request('https://rpm.example/api/integrations/microsoft',{
   method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(body)
@@ -71,5 +71,37 @@ test('owners can delegate access and Admins can manage only HR accounts',async()
  assert.equal((await (await access.GET()).json()).members.find(member=>member.id===hr).role,'revoked');
  assert.equal((await admin.POST(request({action:'clear-test-data',confirmation:'DELETE_TEST_APPLICATIONS'}))).status,403);
  assert.equal((await access.POST(change(hr,'hr'))).status,200);
+});
+test('audit history is private and includes access, policy and data clearing outcomes',async()=>{
+ const owner='11111111-1111-4111-8111-111111111111';
+ const hr='33333333-3333-4333-8333-333333333333';
+ const logs=(suffix='')=>audit.GET(new Request('https://rpm.example/api/admin/audit'+suffix));
+ fixture.identity(hr);
+ assert.equal((await logs()).status,403);
+ fixture.identity(owner);
+ assert.equal((await logs('?month=2026-99')).status,400);
+ const initial=await (await logs()).json();
+ assert.ok(initial.events.some(event=>event.action==='access'&&event.after==='revoked'&&event.outcome==='completed'));
+ assert.ok(initial.events.some(event=>event.action==='policy'&&event.after.retentionYears===3&&event.outcome==='completed'));
+ assert.deepEqual((await (await logs('?month=2000-01')).json()).events,[]);
+
+ const settings={retentionYears:5,privacyNoticeVersion:'2027-01'};
+ fixture.failAuditStart=true;
+ assert.equal((await admin.POST(request({action:'save-system-settings',settings}))).status,502);
+ fixture.failAuditStart=false;
+ assert.equal((await (await admin.GET()).json()).systemSettings.retentionYears,3);
+
+ fixture.failPolicyWrite=true;
+ assert.equal((await admin.POST(request({action:'save-system-settings',settings}))).status,502);
+ fixture.failPolicyWrite=false;
+ fixture.seed('Applications',{ApplicationKey:'test-application'});
+ assert.equal((await admin.POST(request({action:'clear-test-data',confirmation:'DELETE_TEST_APPLICATIONS'}))).status,200);
+ assert.equal(fixture.rows.get('Applications').size,0);
+
+ const final=await (await logs()).json();
+ assert.ok(final.events.some(event=>event.action==='policy'&&event.after.retentionYears===5&&event.outcome==='failed'));
+ assert.ok(final.events.some(event=>event.action==='clear-applications'&&event.actorId===owner&&event.outcome==='completed'));
+ assert.equal(final.events.length,initial.events.length+2);
+ assert.ok(!JSON.stringify(final).includes(process.env.M365_CLIENT_SECRET));
 });
 test.after(()=>fixture.close());

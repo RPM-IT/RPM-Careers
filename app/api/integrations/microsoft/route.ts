@@ -1,3 +1,5 @@
+import {auditAdminMutation} from '@/lib/admin-audit';
+import {getHRUser} from '@/lib/hr-auth';
 import {canClearApplicationData,canManageIntegrations} from '@/lib/integration-admin';
 import {authConfig} from '@/lib/microsoft-auth';
 import {getM365Secret} from '@/lib/m365-secret';
@@ -26,12 +28,17 @@ export async function GET(){
 }
 
 export async function POST(req:Request){
- if(!await canManageIntegrations()||req.headers.get('origin')!==new URL(req.url).origin)return json({error:'Forbidden'},403);
+ if(req.headers.get('origin')!==new URL(req.url).origin)return json({error:'Forbidden'},403);
+ const user=await getHRUser();
+ if(!user||!await canManageIntegrations())return json({error:'Forbidden'},403);
  let action='';
  try{
   const body=await req.json() as {action?:string;recipient?:unknown;confirmation?:unknown;settings?:unknown};
   action=body.action||'';
-  if(action==='save-system-settings')return json({settings:await saveSystemSettings(body.settings)});
+  if(action==='save-system-settings'){
+   const settings=await saveSystemSettings(body.settings,user);
+   return settings?json({settings}):json({error:'กรุณาตรวจค่าตั้งค่าระบบ'},400);
+  }
   if(action==='send-test'){
    if(!validMailAddress(body.recipient))return json({error:'กรุณาระบุอีเมลผู้รับทดสอบให้ถูกต้อง'},400);
    const result=await sendMicrosoftTestMail(body.recipient);
@@ -46,10 +53,13 @@ export async function POST(req:Request){
    if(!await canClearApplicationData())return json({error:'Forbidden'},403);
    if(body.confirmation!=='DELETE_TEST_APPLICATIONS')return json({error:'Confirmation required'},400);
    const ctx=await sharePointContext();
-   const runtime=await Promise.all(['applicants','receipts','uploads'].map(group=>listRuntime(ctx,group)));
-   const sharePoint=await clearSharePointApplicationData(ctx);
-   for(const group of runtime)for(const record of group)await deleteRuntime(ctx,record);
-   return json({sharePoint,recordCount:runtime.flat().length});
+   const result=await auditAdminMutation(ctx,user,{action:'clear-applications'},async()=>{
+    const runtime=await Promise.all(['applicants','receipts','uploads'].map(group=>listRuntime(ctx,group)));
+    const sharePoint=await clearSharePointApplicationData(ctx);
+    for(const group of runtime)for(const record of group)await deleteRuntime(ctx,record);
+    return {sharePoint,recordCount:runtime.flat().length};
+   });
+   return json(result);
   }
   if(action==='test'){
    await sharePointToken();
@@ -58,7 +68,6 @@ export async function POST(req:Request){
   return json({error:'Invalid action'},400);
  }catch(error){
   if(action==='provision-sharepoint'){const result=sharePointProvisionError(error);return json(result.data,result.status);}
-  if(action==='save-system-settings'&&!(error instanceof GraphError))return json({error:'กรุณาตรวจค่าตั้งค่าระบบ'},400);
   if(action==='test')return json({error:'Microsoft rejected the app credentials. Verify the environment variables and the secret expiry.'},400);
   return json({error:sharePointSyncMessage(error)},502);
  }

@@ -1,6 +1,7 @@
 'use client';
 import {useEffect,useState} from 'react';
 import {AccessSettings} from './access-settings';
+import {AdminAuditLog} from './admin-audit-log';
 import {Cloud,Database,KeyRound,Mail,RefreshCw,Save,Settings2,ShieldCheck,Trash2,TriangleAlert} from 'lucide-react';
 
 type SystemPolicy={retentionYears:number;privacyNoticeVersion:string};
@@ -45,7 +46,9 @@ export function MicrosoftSettings(){
    <div className="admin-health"><ShieldCheck size={24}/><span>สิทธิ์เฉพาะผู้ดูแลระบบ<br/><b>Administrator access only</b></span></div>
   </section>
   {message&&<p className="manage-message" role="status">{message}</p>}
+  <div className="admin-settings-links"><a href="#access">สิทธิ์การเข้าถึง</a><a href="#audit">Audit Log</a></div>
   <AccessSettings/>
+  <AdminAuditLog/>
   {!settings?<section className="settings-card"><p>กำลังโหลดการตั้งค่าระบบ…</p></section>:<>
    <section className="settings-overview" aria-label="สถานะระบบ">
     <div><Cloud/><span>Microsoft app</span><b>{settings.secretConfigured?'พร้อมใช้งาน':'ต้องตั้งค่า'}</b></div>

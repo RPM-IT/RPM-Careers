@@ -1,3 +1,4 @@
+import {auditAdminMutation} from './admin-audit';
 import {authConfig} from './microsoft-auth';
 import {createRuntime,getRuntime,sharePointContext,updateRuntime,type SharePointContext} from './sharepoint-store';
 
@@ -59,11 +60,15 @@ export async function readAccessSettings(ctx:SharePointContext,actorId:string){
  return {actor,actorId,members,record,entries,base};
 }
 
-export async function saveAccess(ctx:SharePointContext,settings:NonNullable<Awaited<ReturnType<typeof readAccessSettings>>>,id:string,role:EditableAccess,label:string){
+export async function saveAccess(ctx:SharePointContext,settings:NonNullable<Awaited<ReturnType<typeof readAccessSettings>>>,id:string,role:EditableAccess,label:string,actorName:string){
  const current=resolveRole(id,settings.entries,settings.base);
  if(!canEdit(settings.actor,current,role)||(!current&&role==='revoked'))return false;
  const entries={...settings.entries,[id]:{role,label,updatedAt:new Date().toISOString(),updatedBy:settings.actorId}};
- if(settings.record)await updateRuntime(ctx,settings.record,'settings',entries);
- else await createRuntime(ctx,settingsKey,'settings',entries);
+ await auditAdminMutation(ctx,{userId:settings.actorId,displayName:actorName},{
+  action:'access',targetId:id,targetLabel:label||settings.entries[id]?.label||'',before:current,after:role
+ },async()=>{
+  if(settings.record)await updateRuntime(ctx,settings.record,'settings',entries);
+  else await createRuntime(ctx,settingsKey,'settings',entries);
+ });
  return true;
 }

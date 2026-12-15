@@ -39,7 +39,7 @@ export async function POST(req:Request){
  try{
   const ctx=await sharePointContext();
   const settings=await readAccessSettings(ctx,user.userId.toLowerCase());
-  if(!settings||!await saveAccess(ctx,settings,id,role,label))return forbidden();
+  if(!settings||!await saveAccess(ctx,settings,id,role,label,user.displayName))return forbidden();
   return json({ok:true});
  }catch(error){return failure(error);}
 }

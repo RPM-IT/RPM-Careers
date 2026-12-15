@@ -205,3 +205,16 @@ footer .brand{opacity:1}footer .brand-logo{width:150px;height:50px}.review-title
 #access td > b, #access td > small { display: block; }
 #access td > small { color: var(--muted); }
 #access .access-actions { display: flex; gap: 8px; }
+
+.admin-settings-links { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 20px; }
+#access, #audit { scroll-margin-top: 20px; }
+#audit { margin-bottom: 20px; }
+.audit-filter, .audit-pages { display: flex; align-items: end; gap: 12px; flex-wrap: wrap; margin: 12px 0 18px; }
+.audit-table { margin-top: 10px; border: 1px solid var(--line); border-radius: 8px; }
+.audit-table td { vertical-align: top; }
+.audit-table td > b, .audit-table td > small, .audit-table td > span:not(.audit-outcome) { display: block; }
+.audit-table td > small { color: var(--muted); }
+.audit-outcome { display: inline-block; padding: 4px 8px; border-radius: 4px; background: #edf1f6; color: #465875; }
+.audit-outcome[data-result="completed"] { background: #e7f4ed; color: #22593c; }
+.audit-outcome[data-result="failed"] { background: #fceeee; color: #8a3434; }
+.audit-pages { align-items: center; margin-bottom: 0; }
