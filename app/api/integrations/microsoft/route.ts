@@ -1,4 +1,4 @@
-import {canManageIntegrations} from '@/lib/integration-admin';
+import {canClearApplicationData,canManageIntegrations} from '@/lib/integration-admin';
 import {authConfig} from '@/lib/microsoft-auth';
 import {getM365Secret} from '@/lib/m365-secret';
 import {sendMicrosoftTestMail,testMailSender,validMailAddress} from '@/lib/m365-test-mail';
@@ -21,7 +21,7 @@ export async function GET(){
  }
  return json({
   tenant:config.tenant,client:config.client,secretConfigured,microsoftEnabled:config.microsoft,
-  sender:testMailSender(),sharePointSite:SHAREPOINT_SITE_URL,sharePointIssue,systemSettings
+  sender:testMailSender(),sharePointSite:SHAREPOINT_SITE_URL,sharePointIssue,systemSettings,canClearData:await canClearApplicationData()
  });
 }
 
@@ -43,6 +43,7 @@ export async function POST(req:Request){
    return json(result);
   }
   if(action==='clear-test-data'){
+   if(!await canClearApplicationData())return json({error:'Forbidden'},403);
    if(body.confirmation!=='DELETE_TEST_APPLICATIONS')return json({error:'Confirmation required'},400);
    const ctx=await sharePointContext();
    const runtime=await Promise.all(['applicants','receipts','uploads'].map(group=>listRuntime(ctx,group)));

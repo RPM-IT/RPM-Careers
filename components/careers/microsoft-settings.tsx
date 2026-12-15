@@ -1,9 +1,10 @@
 'use client';
 import {useEffect,useState} from 'react';
+import {AccessSettings} from './access-settings';
 import {Cloud,Database,KeyRound,Mail,RefreshCw,Save,Settings2,ShieldCheck,Trash2,TriangleAlert} from 'lucide-react';
 
 type SystemPolicy={retentionYears:number;privacyNoticeVersion:string};
-type SettingsResponse={tenant:string;client:string;secretConfigured:boolean;microsoftEnabled:boolean;sender:string;sharePointSite:string;sharePointIssue:string;systemSettings:SystemPolicy};
+type SettingsResponse={tenant:string;client:string;secretConfigured:boolean;microsoftEnabled:boolean;sender:string;sharePointSite:string;sharePointIssue:string;systemSettings:SystemPolicy;canClearData:boolean};
 
 export function MicrosoftSettings(){
  const [settings,setSettings]=useState<SettingsResponse|null>(null),[policy,setPolicy]=useState<SystemPolicy>({retentionYears:2,privacyNoticeVersion:'2026-11'});
@@ -44,6 +45,7 @@ export function MicrosoftSettings(){
    <div className="admin-health"><ShieldCheck size={24}/><span>สิทธิ์เฉพาะผู้ดูแลระบบ<br/><b>Administrator access only</b></span></div>
   </section>
   {message&&<p className="manage-message" role="status">{message}</p>}
+  <AccessSettings/>
   {!settings?<section className="settings-card"><p>กำลังโหลดการตั้งค่าระบบ…</p></section>:<>
    <section className="settings-overview" aria-label="สถานะระบบ">
     <div><Cloud/><span>Microsoft app</span><b>{settings.secretConfigured?'พร้อมใช้งาน':'ต้องตั้งค่า'}</b></div>
@@ -76,10 +78,10 @@ export function MicrosoftSettings(){
      <p><b>ผู้ส่ง / From:</b> {settings.sender||'ยังไม่ได้ตั้งค่า M365_SENDER_EMAIL'}</p><form onSubmit={e=>{e.preventDefault();sendTest()}}><div className="settings-inline-form"><label className="field"><span>อีเมลผู้รับทดสอบ</span><input type="email" required maxLength={254} value={recipient} onChange={e=>setRecipient(e.target.value)} placeholder="your.name@company.com" disabled={busy}/></label><button className="primary" disabled={busy||!settings.secretConfigured||!settings.sender||!recipient.trim()}>ส่งอีเมลทดสอบ</button></div></form><p className="muted">ส่งอีเมลจริง 1 ฉบับ กรุณาตรวจ Inbox/Junk และ Sent Items หลังทดสอบ</p>{mailMessage&&<p className="settings-result" role="status">{mailMessage}</p>}
     </section>
 
-    <section className="settings-card settings-wide danger-zone" id="danger"><div className="settings-card-title"><TriangleAlert/><div><h2>Danger zone</h2><p>ใช้กับไซต์ทดสอบเท่านั้น การล้างมีผลกับใบสมัครทุกสถานะ</p></div></div>
+    {settings.canClearData&&<section className="settings-card settings-wide danger-zone" id="danger"><div className="settings-card-title"><TriangleAlert/><div><h2>Danger zone</h2><p>ใช้กับไซต์ทดสอบเท่านั้น การล้างมีผลกับใบสมัครทุกสถานะ</p></div></div>
      <div className="danger-copy"><div><b>ล้างข้อมูลใบสมัครทั้งหมด</b><p>ลบเฉพาะรายการใน Applications, Details, Events, HR Notes, Resume, รูป และ PDF รวมถึงฉบับร่างและประวัติอีเมลใน SharePoint</p><small>ไม่ลบ Lists, คอลัมน์, ตำแหน่งงาน, เนื้อหาหน้าแรก, Client Secret หรือการตั้งค่า Microsoft 365</small></div><button type="button" className={clearArmed?'primary danger-btn':'secondary danger-btn'} disabled={busy} onClick={clearTestData}><Trash2 size={16}/>{clearArmed?'ยืนยันล้างข้อมูลทั้งหมด':'ล้างข้อมูลทดสอบ'}</button></div>
      {clearMessage&&<p className="settings-result danger-result" role="status">{clearMessage}</p>}
-    </section>
+    </section>}
    </div>
   </>}
  </main>;

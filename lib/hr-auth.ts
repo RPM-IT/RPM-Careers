@@ -1,5 +1,6 @@
 import {headers} from 'next/headers';
-import {authConfig,microsoftUser} from './microsoft-auth';
+import {microsoftUser} from './microsoft-auth';
+import {recruitmentRole} from './recruitment-access';
 
 export async function getHRUser(){
  return microsoftUser((await headers()).get('cookie'));
@@ -7,5 +8,9 @@ export async function getHRUser(){
 
 export async function canManageCareers(){
  const user=await getHRUser();
- return !!user&&authConfig().admins.includes(user.userId.toLowerCase());
+ if(!user)return false;
+ try{
+  const role=await recruitmentRole(user.userId);
+  return role!==null&&role!=='revoked';
+ }catch{return false;}
 }

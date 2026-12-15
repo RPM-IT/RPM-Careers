@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {sharePointFixture} from './sharepoint-fixture.mjs';
-const fixture=await sharePointFixture({admin:'./app/api/integrations/microsoft/route'});
-const {admin}=fixture.api;
+const fixture=await sharePointFixture({admin:'./app/api/integrations/microsoft/route',access:'./app/api/admin/access/route'});
+const {admin,access}=fixture.api;
 function request(body,origin='https://rpm.example'){
  return new Request('https://rpm.example/api/integrations/microsoft',{
   method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(body)
@@ -43,5 +43,33 @@ test('admin can still open SharePoint setup when the connection fails',async()=>
  const settings=await response.json();
  assert.equal(settings.secretConfigured,true);
  assert.match(settings.sharePointIssue,/TokenRequestFailed/);
+});
+test('owners can delegate access and Admins can manage only HR accounts',async()=>{
+ fixture.failToken=false;
+ const owner='11111111-1111-4111-8111-111111111111';
+ const delegate='22222222-2222-4222-8222-222222222222';
+ const hr='33333333-3333-4333-8333-333333333333';
+ process.env.HR_ADMIN_OBJECT_IDS=owner+','+hr;
+ process.env.M365_SETUP_OBJECT_IDS=owner;
+ const change=(id,role,origin='https://rpm.example')=>new Request('https://rpm.example/api/admin/access',{
+  method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({id,role,label:'Member'})
+ });
+ fixture.identity(hr);
+ assert.equal((await access.GET()).status,403);
+ assert.equal((await access.POST(change(delegate,'admin'))).status,403);
+ fixture.identity(owner);
+ assert.equal((await access.POST(change(delegate,'admin','https://elsewhere.invalid'))).status,403);
+ assert.equal((await access.POST(change(owner,'revoked'))).status,403);
+ assert.equal((await access.POST(change(delegate,'admin'))).status,200);
+ fixture.identity(delegate);
+ const settings=await (await access.GET()).json();
+ assert.equal(settings.canAssignAdmin,false);
+ assert.equal(settings.members.find(member=>member.id===owner).editable,false);
+ assert.equal((await access.POST(change(delegate,'revoked'))).status,403);
+ assert.equal((await access.POST(change(hr,'admin'))).status,403);
+ assert.equal((await access.POST(change(hr,'revoked'))).status,200);
+ assert.equal((await (await access.GET()).json()).members.find(member=>member.id===hr).role,'revoked');
+ assert.equal((await admin.POST(request({action:'clear-test-data',confirmation:'DELETE_TEST_APPLICATIONS'}))).status,403);
+ assert.equal((await access.POST(change(hr,'hr'))).status,200);
 });
 test.after(()=>fixture.close());

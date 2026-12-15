@@ -14,8 +14,23 @@ const plugin={name:'runtime',setup(b){b.onResolve({filter:/^(cloudflare:workers|
 for(const [name,entry] of [['auth','lib/microsoft-auth.ts'],['login','app/api/auth/microsoft/login/route.ts'],['callback','app/api/auth/microsoft/callback/route.ts'],['hr','lib/hr-auth.ts']])await build({entryPoints:[entry],bundle:true,platform:'node',format:'esm',outfile:join(dir,name+'.mjs'),plugins:[plugin]});
 const auth=await import(pathToFileURL(join(dir,'auth.mjs'))),login=await import(pathToFileURL(join(dir,'login.mjs'))),callback=await import(pathToFileURL(join(dir,'callback.mjs'))),hr=await import(pathToFileURL(join(dir,'hr.mjs')));
 const {privateKey,publicKey}=await generateKeyPair('RS256');const jwk={...await exportJWK(publicKey),kid:'test-key',use:'sig',alg:'RS256'};
-const originalFetch=globalThis.fetch;let idToken='',networkCalls=0;
-globalThis.fetch=async url=>{networkCalls++;if(String(url).endsWith('/keys'))return Response.json({keys:[jwk]});if(String(url).endsWith('/token'))return Response.json({id_token:idToken});throw Error('Unexpected request');};
+const originalFetch=globalThis.fetch;let idToken='',networkCalls=0,accessEntries={},directoryUnavailable=false;
+globalThis.fetch=async (input,init)=>{
+ networkCalls++;
+ const url=new URL(input);
+ if(url.pathname.endsWith('/keys'))return Response.json({keys:[jwk]});
+ if(url.pathname.endsWith('/token')){
+  return init?.body?.get('grant_type')==='client_credentials'
+   ?Response.json({access_token:'graph-access'}):Response.json({id_token:idToken});
+ }
+ if(url.hostname==='graph.microsoft.com'){
+  if(directoryUnavailable)return new Response(null,{status:503});
+  if(url.pathname.includes(':/sites/'))return Response.json({id:'site'});
+  if(url.pathname.endsWith('/lists'))return Response.json({value:[{id:'runtime',displayName:'RecruitmentRuntime'}]});
+  if(url.pathname.endsWith('/items'))return Response.json({value:[{id:'1',fields:{Payload1:JSON.stringify(accessEntries)}}]});
+ }
+ throw Error('Unexpected request');
+};
 async function flow(returnTo='/hr'){const r=await login.GET(new Request('https://example.com/api/auth/microsoft/login?return_to='+encodeURIComponent(returnTo)));const location=new URL(r.headers.get('Location'));const cookie=r.headers.get('Set-Cookie').split(';')[0];const payload=await auth.verifyAuth(cookie.slice(cookie.indexOf('=')+1),'rpm-hr-flow');return{r,location,cookie,payload};}
 async function token(nonce,override={}){return new SignJWT({tid:tenant,oid,nonce,preferred_username:'it@example.com',name:'IT Admin',...override}).setProtectedHeader({alg:'RS256',kid:'test-key'}).setIssuer(`https://login.microsoftonline.com/${tenant}/v2.0`).setAudience(client).setIssuedAt().setExpirationTime('5m').sign(privateKey);}
 async function complete(f,state=f.payload.state){return callback.GET(new Request('https://example.com/api/auth/microsoft/callback?code=test-code&state='+encodeURIComponent(state),{headers:{Cookie:f.cookie}}));}
@@ -38,4 +53,36 @@ test('wrong nonce, tenant or audience never creates an HR session',async()=>{for
 test('tampered web session cannot grant HR access',async()=>{globalThis.__msHeaders=new Map([['cookie',auth.HR_COOKIE+'=tampered']]);assert.equal(await hr.canManageCareers(),false);});
 test('valid session from a different tenant is rejected',async()=>{const session=await auth.signAuth({oid,tid:'other'},'rpm-hr-session',3600);globalThis.__msHeaders=new Map([['cookie',auth.HR_COOKIE+'='+session]]);assert.equal(await hr.canManageCareers(),false);});
 test('removing an object ID revokes access even for an existing valid session',async()=>{const session=await auth.signAuth({oid,tid:tenant},'rpm-hr-session',3600);globalThis.__msHeaders=new Map([['cookie',auth.HR_COOKIE+'='+session]]);process.env.HR_ADMIN_OBJECT_IDS='';assert.equal(await hr.canManageCareers(),false);process.env.HR_ADMIN_OBJECT_IDS=oid;});
+test('stored access enables new sign-ins and revokes existing sessions',async()=>{
+ const newId='55555555-5555-4555-8555-555555555555';
+ accessEntries={[newId]:{role:'hr'}};
+ try{
+  const f=await flow();
+  idToken=await token(f.payload.nonce,{oid:newId});
+  const response=await complete(f);
+  assert.equal(response.status,302);
+  const session=response.headers.getSetCookie().find(c=>c.startsWith(auth.HR_COOKIE+'='));
+  globalThis.__msHeaders=new Map([['cookie',session.split(';')[0]]]);
+  assert.equal(await hr.canManageCareers(),true);
+  accessEntries[newId]={role:'revoked'};
+  assert.equal(await hr.canManageCareers(),false);
+  accessEntries[oid]={role:'revoked'};
+  const oldSession=await auth.signAuth({oid,tid:tenant},'rpm-hr-session',3600);
+  globalThis.__msHeaders=new Map([['cookie',auth.HR_COOKIE+'='+oldSession]]);
+  assert.equal(await hr.canManageCareers(),false);
+ }finally{accessEntries={};}
+});
+test('a SharePoint outage blocks ordinary HR sessions and preserves owner recovery',async()=>{
+ const session=await auth.signAuth({oid,tid:tenant},'rpm-hr-session',3600);
+ globalThis.__msHeaders=new Map([['cookie',auth.HR_COOKIE+'='+session]]);
+ directoryUnavailable=true;
+ try{
+  assert.equal(await hr.canManageCareers(),false);
+  process.env.M365_SETUP_OBJECT_IDS=oid;
+  assert.equal(await hr.canManageCareers(),true);
+ }finally{
+  directoryUnavailable=false;
+  delete process.env.M365_SETUP_OBJECT_IDS;
+ }
+});
 test.after(async()=>{globalThis.fetch=originalFetch;delete globalThis.__msHeaders;await rm(dir,{recursive:true,force:true});});

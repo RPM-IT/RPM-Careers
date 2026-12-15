@@ -198,3 +198,10 @@ footer .brand{opacity:1}footer .brand-logo{width:150px;height:50px}.review-title
 @media(max-width:600px) {
  .print-preview-toolbar > div:last-child { justify-content: flex-start; gap: 8px; }
 }
+
+#access { margin: 20px 0; }
+#access #access-form { margin-top: 18px; }
+#access .access-members { margin-top: 20px; border: 1px solid var(--line); border-radius: 8px; }
+#access td > b, #access td > small { display: block; }
+#access td > small { color: var(--muted); }
+#access .access-actions { display: flex; gap: 8px; }
