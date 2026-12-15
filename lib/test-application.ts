@@ -1,0 +1,14 @@
+// Synthetic data for the temporary autofill button. This performs no writes.
+export function fillTestApplication(current:Record<string,any> = {}){
+ const sample:Record<string,any>={position:'Marina (ทดสอบ)',startDate:new Date().toISOString().slice(0,10),salary:'20000',nameTh:'สมชาย ทดสอบระบบ',nameEn:'Somchai Test Applicant',nickname:'ทดสอบ',gender:'ไม่ประสงค์ระบุ',dob:'1995-01-15',nationality:'ไทย',address:'123 ถนนตัวอย่าง ตำบลเกาะแก้ว อำเภอเมือง จังหวัดภูเก็ต 83000 (ข้อมูลทดสอบ)',phone:'0800000000',email:'rpm-test@example.com',line:'rpm-test',social:'https://example.com/test',height:'170',weight:'65',idCard:'TEST-000001',issuedAt:'เมืองภูเก็ต',province:'ภูเก็ต',issuedDate:'2025-01-01',expiry:'2030-01-01',tax:'TEST-TAX-001',hospital:'โรงพยาบาลตัวอย่าง',vehicle:'รถทดสอบ 001',living:'บ้านส่วนตัว',marital:'โสด',registered:'จดทะเบียน',spouseIncome:'ไม่มี',spouse:'คู่สมรส ทดสอบ',spouseJob:'พนักงานตัวอย่าง',spousePhone:'0800000001',spouseAddress:'บริษัทตัวอย่าง (ข้อมูลทดสอบ)',children:'0',childrenSchool:'0',father:'บิดา ทดสอบ',fatherStatus:'มีชีวิต',fatherAge:'60',fatherJob:'เกษียณ',fatherPhone:'0800000002',mother:'มารดา ทดสอบ',motherStatus:'มีชีวิต',motherAge:'58',motherJob:'เกษียณ',motherPhone:'0800000003',military:'ไม่เกี่ยวข้อง',computer:'Microsoft Office และงานสนับสนุน IT (ทดสอบ)',fax:'ใช้งานได้',typing:'ไทย 40 คำ/นาที อังกฤษ 35 คำ/นาที',otherSkills:'บริการลูกค้า (ข้อมูลทดสอบ)',shift:'ได้',guarantor:'ได้',rotate:'ได้',relative:'ไม่มี',relativeRelation:'ไม่มี',emergency:'ผู้ติดต่อ ทดสอบ',emergencyRelation:'เพื่อน',emergencyPhone:'0800000004',certify:true,acknowledge:true,signature:'สมชาย ทดสอบระบบ',education:[{level:'ปริญญาตรี',institute:'มหาวิทยาลัยตัวอย่าง (ทดสอบ)',from:'2556',to:'2560',course:'เทคโนโลยีสารสนเทศ'}],languages:[{language:'ภาษาไทย',speaking:'ดีมาก',understanding:'ดีมาก',reading:'ดีมาก',writing:'ดีมาก'},{language:'ภาษาอังกฤษ',speaking:'ดี',understanding:'ดี',reading:'ดี',writing:'ดี'}],employment:[{company:'บริษัทตัวอย่าง (ทดสอบ)',position:'IT Support',from:'2020-01',to:'2025-12',salary:'22000',responsibility:'ดูแลระบบคอมพิวเตอร์และช่วยเหลือผู้ใช้งาน (ทดสอบ)'}],references:[{name:'บุคคลอ้างอิง ทดสอบ',relation:'หัวหน้างานเดิม',address:'บริษัทตัวอย่าง จังหวัดภูเก็ต',position:'ผู้จัดการ',phone:'0800000005'}]};
+ sample.salary='20000';
+ const filled={...current};
+ for(const [key,value] of Object.entries(sample)){
+  if(Array.isArray(value)){
+   const existing=Array.isArray(current[key])&&current[key].length?current[key]:value.map(()=>({}));
+   filled[key]=existing.map((row:Record<string,any>,i:number)=>{const merged={...(row||{})};for(const [field,v] of Object.entries(value[i]||value[0]))if(merged[field]===undefined||merged[field]===null||String(merged[field]).trim()==='')merged[field]=v;return merged;});
+  }else if(filled[key]===undefined||filled[key]===null||String(filled[key]).trim()==='')filled[key]=value;
+ }
+ // Consent is never ticked for existing sensitive information by autofill.
+ return filled;
+}
