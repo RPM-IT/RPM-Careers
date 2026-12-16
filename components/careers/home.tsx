@@ -3,15 +3,14 @@ import {salaryLabel} from '@/lib/salary-options';
 import {useEffect,useState} from 'react';
 import {RpmLogo} from '@/components/careers/rpm-logo';
 import {ArrowRight,BriefcaseBusiness,MapPin,Search,Building2,Anchor,ArrowUpRight} from 'lucide-react';
-import {defaultCompany,type CompanyContent,type Job} from '@/lib/careers-content';
+import {type CompanyContent,type Job} from '@/lib/careers-content';
 export function CareersHome({language,onApply}:{language:'th'|'en';onApply:(position?:string)=>void}){
  const t=(th:string,en:string)=>language==='en'?en:th;
- const [jobs,setJobs]=useState<Job[]>([]),[company,setCompany]=useState<CompanyContent>(defaultCompany),[state,setState]=useState('loading'),[query,setQuery]=useState('');
+ const [jobs,setJobs]=useState<Job[]>([]),[company,setCompany]=useState<CompanyContent|null>(null),[state,setState]=useState('loading'),[query,setQuery]=useState('');
  async function load(){setState('loading');try{const r=await fetch('/api/careers');if(!r.ok)throw Error();const data=await r.json() as {jobs:Job[];company:CompanyContent};setJobs(data.jobs);setCompany(data.company);setState('ready');}catch{setState('error');}}
  useEffect(()=>{load()},[]);
  const visible=jobs.filter(j=>[j.data.titleTh,j.data.titleEn,j.data.department,j.data.location].join(' ').toLowerCase().includes(query.toLowerCase()));
- const about=t(company.aboutTh,company.aboutEn);
- const paragraphs=about.trim().split(/\r?\n\s*\r?\n/);
+ const paragraphs=company?t(company.aboutTh,company.aboutEn).trim().split(/\r?\n\s*\r?\n/):[];
  const facts=[
   [Anchor,t('ท่าจอดเรือและการบริการ','Marina & hospitality')],
   [Building2,t('ชุมชนริมน้ำ','Waterfront community')],
@@ -26,7 +25,11 @@ export function CareersHome({language,onApply}:{language:'th'|'en';onApply:(posi
   </div>
   <div className="company-intro-body">
    <div className="company-story">
-    {paragraphs.map((paragraph,index)=><p key={index}>{paragraph.trim()}</p>)}
+    {company?paragraphs.map((paragraph,index)=><p key={index}>{paragraph.trim()}</p>):
+     state==='error'?<div className="company-load-state" role="alert">
+      <p>{t('โหลดข้อมูลบริษัทไม่สำเร็จ','Unable to load company information.')}</p>
+      <button type="button" className="secondary" onClick={load}>{t('ลองใหม่','Try again')}</button>
+     </div>:<p className="company-load-state" role="status">{t('กำลังโหลดข้อมูลบริษัท…','Loading company information…')}</p>}
    </div>
    <ul className="company-facts">
     {facts.map(([Icon,label])=><li key={label}><Icon size={17} aria-hidden="true"/>{label}</li>)}

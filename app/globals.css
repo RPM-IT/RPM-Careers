@@ -253,6 +253,8 @@ footer .brand{opacity:1}footer .brand-logo{width:150px;height:50px}.review-title
  overflow-wrap: anywhere;
 }
 .company-story p + p { margin-top: 12px; }
+.company-load-state { min-height: 5rem; }
+.company-load-state button { margin-top: 8px; }
 .company-facts {
  display: flex;
  flex-wrap: wrap;
